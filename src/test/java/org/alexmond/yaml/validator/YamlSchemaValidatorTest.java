@@ -2,6 +2,7 @@ package org.alexmond.yaml.validator;
 
 import com.networknt.schema.output.OutputUnit;
 import lombok.extern.slf4j.Slf4j;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -90,6 +91,14 @@ public class YamlSchemaValidatorTest {
 			assertEquals(valid[index], outputUnit.isValid());
 			index++;
 		}
+	}
+
+	@Test
+	void testGenericErrorWithoutMessage() {
+		// A missing message must not crash: that would drop the file and read as valid.
+		OutputUnit result = this.yamlSchemaValidator.genericError(null);
+		assertFalse(result.isValid());
+		assertEquals("Unknown error", result.getErrors().get("error"));
 	}
 
 }

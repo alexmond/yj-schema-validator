@@ -2,6 +2,7 @@ package org.alexmond.yaml.validator.output;
 
 import com.networknt.schema.output.OutputUnit;
 import lombok.RequiredArgsConstructor;
+import org.alexmond.yaml.validator.label.ObjectLabeler;
 import org.alexmond.yaml.validator.output.junit.Failure;
 import org.alexmond.yaml.validator.output.junit.Testcase;
 import org.alexmond.yaml.validator.output.junit.Testsuite;
@@ -106,9 +107,11 @@ public class FilesOutputToJunit {
 		if (unit.getDetails() != null && !unit.getDetails().isEmpty()) {
 			for (OutputUnit detail : unit.getDetails()) {
 				if (detail != null && detail.getErrors() != null && !detail.getErrors().isEmpty()) {
+					String object = ObjectLabeler.labelOf(detail);
+					String prefix = (object != null) ? object + " " + detail.getInstanceLocation() + ": " : "";
 					detail.getErrors().forEach((key, value) -> {
 						if (value != null) {
-							sb.append(value).append('\n');
+							sb.append(prefix).append(value).append('\n');
 						}
 					});
 				}
