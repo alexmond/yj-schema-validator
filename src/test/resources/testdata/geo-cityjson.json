@@ -1,0 +1,9 @@
+{
+  "type": "CityJSON",
+  "version": "2.0",
+  "CityObjects": {
+    "b-17": { "type": "Building", "attributes": { "height": "tall" } },
+    "wall/2": { "type": "OtherConstruction", "attributes": { "height": "low" } },
+    "untyped": { "attributes": { "height": "x" } }
+  }
+}

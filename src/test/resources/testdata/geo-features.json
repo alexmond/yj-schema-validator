@@ -1,0 +1,9 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    { "type": "Feature", "id": "apollo-temple", "geometry": null, "properties": { "evidence": "BAD" } },
+    { "type": "Feature", "id": 7, "properties": { "evidence": "ok" } },
+    { "type": "Feature", "geometry": null, "properties": { "id": "stoa", "evidence": "X1" } },
+    { "type": "Feature", "geometry": null, "properties": { "evidence": "NOID" } }
+  ]
+}

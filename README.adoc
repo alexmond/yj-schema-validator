@@ -24,6 +24,7 @@ YJ Schema Validator is a lightweight Java CLI tool for validating YAML and JSON 
 - *Dual Format Support*: Validates YAML *and* JSON files seamlessly.
 - *Remote Schemas*: Fetch schemas via HTTP/HTTPS (with timeout & SSL ignore options).
 - *Flexible Outputs*: Console (colored), JSON, YAML, JUnit, SARIF for code scanning, and an LLM-friendly report for agents.
+- *Large Models*: `--summary` groups repeated errors by rule and path; errors can name the object they belong to (GeoJSON features and CityJSON objects out of the box, any format via label rules).
 - *Multi-Document YAML*: Supports `---` separated YAML documents
 - *Batch Processing*: Validate multiple files in one run; exits 0 on success, 1 on failure.
 - *Schema Override*: Ignore embedded `$schema` in files for centralized control.
@@ -168,9 +169,19 @@ or rely on the file instead of inputs.
 |`--schema=schema.json` or `--schema=https://example.com/schema.json`
 
 |`--report-type`
-|Output format: `text` (colored console), `json`, `yaml`, `junit` (alpha)
+|Output format: `text` (colored console), `json`, `yaml`, `junit` (alpha), `sarif`, `llm`
 |`text`
 |`--report-type=junit`
+
+|`--summary`
+|Group errors by keyword, schema location, message and path (array indexes become `*`); show each group's count and the first _n_ examples. Text, `json` and `llm` reports only; `yaml`, `junit` and `sarif` keep every error. Exit code unchanged
+|off (_n_ = 3 when given without a value)
+|`--summary` or `--summary=5`
+
+|`--object-labels.enabled`
+|Name the object each error belongs to, next to the unchanged JSON Pointer path. Rule-driven (`object-labels.rules`, see the docs' Output page); the default rules name GeoJSON features and CityJSON city objects
+|`true`
+|`--object-labels.enabled=false`
 
 |`--report-file-name`
 |Output file for non-console reports
