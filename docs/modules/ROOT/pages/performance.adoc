@@ -76,6 +76,19 @@ Profiled with https://github.com/alexmond/jvmlens[jvmlens] on the 10 MB file:
 * *Allocation*: mostly the document tree and NetworkNT's per-item location paths
   (`NodePath`), which are created for every array element visited, even when nothing fails.
 
+=== Possible improvements in NetworkNT
+
+Found with this benchmark. These are changes in the NetworkNT library, not in this project,
+reported upstream as https://github.com/networknt/json-schema-validator/issues/1402[networknt/json-schema-validator#1402^]:
+
+* `Schema.validate` loops over its keyword validators with a for-each over an unmodifiable
+  list, which creates two iterator objects every time a schema checks a value. An index
+  loop removed 16% of all allocation (292.6 → 244.7 MB per 10 MB file, exact), with no
+  measurable change in time.
+* `NodePath` objects are built for every array item and property visited. Building them
+  only when an error or annotation needs the location would remove most of the remaining
+  validator allocation, but it changes the validator API.
+
 === Not done yet
 
 Other ideas from issue #32 that were not needed for these numbers: streaming large arrays
