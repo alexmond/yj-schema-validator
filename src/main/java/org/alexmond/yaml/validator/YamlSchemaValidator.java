@@ -1,6 +1,5 @@
 package org.alexmond.yaml.validator;
 
-import com.networknt.schema.InputFormat;
 import com.networknt.schema.OutputFormat;
 import com.networknt.schema.Schema;
 import com.networknt.schema.SchemaLocation;
@@ -35,6 +34,10 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 import java.security.KeyManagementException;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
@@ -93,17 +96,20 @@ public class YamlSchemaValidator {
 	 * the validation output
 	 */
 	public Map<String, OutputUnit> validate(String filePath, String schemaPath) {
-		try (InputStream is = new FileInputStream(filePath)) {
-			return validate(is, filePath, schemaPath);
+		byte[] content;
+		try {
+			// One exact-size read; a stream's readAllBytes grows its buffer step by step.
+			content = Files.readAllBytes(Path.of(filePath));
 		}
-		catch (FileNotFoundException ex) {
+		catch (NoSuchFileException ex) {
 			log.debug("File not found", ex);
 			return Map.of(filePath, genericError("NoSuchFileException: " + filePath));
 		}
-		catch (YamlValidationException | IOException ex) {
+		catch (IOException | InvalidPathException ex) {
 			log.debug("Error reading file", ex);
 			return Map.of(filePath, genericError(ex.toString()));
 		}
+		return validate(content, filePath, schemaPath);
 	}
 
 	/**
@@ -114,12 +120,24 @@ public class YamlSchemaValidator {
 	 * @return Map containing validation results
 	 */
 	public Map<String, OutputUnit> validate(InputStream inputStream, String sourceName, String schemaPath) {
+		byte[] content;
+		try {
+			content = inputStream.readAllBytes();
+		}
+		catch (IOException ex) {
+			log.debug("Error reading input stream", ex);
+			return Map.of(sourceName, genericError(ex.toString()));
+		}
+		return validate(content, sourceName, schemaPath);
+	}
+
+	private Map<String, OutputUnit> validate(byte[] content, String sourceName, String schemaPath) {
 		List<JsonNode> fileNodeList;
 		try {
-			fileNodeList = getYamlJsonNode(sourceName, inputStream);
+			fileNodeList = getYamlJsonNode(sourceName, content);
 		}
-		catch (YamlValidationException | IOException ex) {
-			log.debug("Error reading input stream", ex);
+		catch (YamlValidationException ex) {
+			log.debug("Error parsing content", ex);
 			return Map.of(sourceName, genericError(ex.toString()));
 		}
 
@@ -158,7 +176,10 @@ public class YamlSchemaValidator {
 			else {
 				Schema schema = getSchemaByPath(schemaPath);
 				schema.initializeValidators();
-				OutputUnit result = schema.validate(fileNode.toString(), InputFormat.JSON, OutputFormat.LIST);
+				// Validate the parsed tree directly: serializing it back to a string for
+				// the
+				// validator to parse again cost about half the CPU on large files.
+				OutputUnit result = schema.validate(fileNode, OutputFormat.LIST);
 				if (config.getObjectLabels().isEnabled()) {
 					objectLabeler().apply(fileNode, result);
 				}
@@ -273,14 +294,12 @@ public class YamlSchemaValidator {
 	 * Parses content as either JSON or YAML into a JsonNode. Attempts JSON parsing first,
 	 * falls back to YAML if JSON parsing fails.
 	 * @param filePath Path to the file being parsed (used for error reporting)
-	 * @param inputStream InputStream of the content to parse
+	 * @param content the raw content to parse
 	 * @return Parsed JsonNode list
 	 * @throws YamlValidationException if content cannot be parsed as either JSON or YAML
 	 */
-	private List<JsonNode> getYamlJsonNode(String filePath, InputStream inputStream)
-			throws YamlValidationException, IOException {
+	private List<JsonNode> getYamlJsonNode(String filePath, byte[] content) throws YamlValidationException {
 		List<JsonNode> docs = new ArrayList<>();
-		byte[] content = inputStream.readAllBytes();
 		try {
 			return List.of(jsonMapper.readTree(content));
 		}

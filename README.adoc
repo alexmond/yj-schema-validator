@@ -1,4 +1,4 @@
-:version: 3.1.0
+:version: 3.2.0
 = YJ Schema Validator
 
 image:https://img.shields.io/maven-central/v/org.alexmond/yj-schema-validator.svg?label=Maven%20Central[Maven Central,link=https://search.maven.org/artifact/org.alexmond/yj-schema-validator]
@@ -24,7 +24,7 @@ YJ Schema Validator is a lightweight Java CLI tool for validating YAML and JSON 
 - *Dual Format Support*: Validates YAML *and* JSON files seamlessly.
 - *Remote Schemas*: Fetch schemas via HTTP/HTTPS (with timeout & SSL ignore options).
 - *Flexible Outputs*: Console (colored), JSON, YAML, JUnit, SARIF for code scanning, and an LLM-friendly report for agents.
-- *Large Models*: `--summary` groups repeated errors by rule and path; errors can name the object they belong to (GeoJSON features and CityJSON objects out of the box, any format via label rules).
+- *Large Models*: `--summary` groups repeated errors by rule and path; errors can name the object they belong to (GeoJSON features and CityJSON objects out of the box, any format via label rules). A 50 MB GeoJSON file validates in a few seconds.
 - *Multi-Document YAML*: Supports `---` separated YAML documents
 - *Batch Processing*: Validate multiple files in one run; exits 0 on success, 1 on failure.
 - *Schema Override*: Ignore embedded `$schema` in files for centralized control.

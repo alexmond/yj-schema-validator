@@ -1,0 +1,103 @@
+include::_header.adoc[]
+= Performance
+:description: Benchmark results for large GeoJSON files, and how to run the benchmarks
+
+== Summary
+
+Validating a 50 MB GeoJSON FeatureCollection takes about 3.5–4.5 s, plus about 3 s of
+JVM and Spring Boot startup. It needs a heap of about 400–450 MB. The
+validator checks the parsed document directly instead of turning it back into text and
+parsing it a second time (3.2.0, issue #32). That roughly halved the processing time and the memory needed.
+
+== Results
+
+Synthetic GeoJSON FeatureCollections: polygons with 24 three-dimensional points each,
+five properties per feature, and a draft 2020-12 schema with `$ref`, `pattern`, `enum`,
+`minimum`/`maximum` and `additionalProperties: false`. The "errors" files break a rule in
+about one feature in six. Measured on Temurin 17, 24 cores, median of 3 runs, `--report-type=json`.
+"Before" is the build just before this change (object labels and summary mode included).
+Another job was running on the same machine, so expect a few percent of noise.
+
+=== Command line, one fresh JVM per file
+
+[cols="2,1,1,1,1"]
+|===
+|File |Wall time before |Wall time after |Peak RSS before |Peak RSS after
+
+|startup only (tiny file) |3.34 s |3.20 s |254 MB |241 MB
+|1 MB valid |3.94 s |3.46 s |253 MB |240 MB
+|1 MB errors |3.55 s |3.45 s |268 MB |232 MB
+|10 MB valid |4.93 s |4.20 s |600 MB |455 MB
+|10 MB errors |4.84 s |4.34 s |554 MB |476 MB
+|50 MB valid |9.50 s |6.61 s |2178 MB |1176 MB
+|50 MB errors |9.59 s |7.60 s |1806 MB |1295 MB
+|===
+
+Peak RSS mostly shows how far the JVM let the heap grow (by default up to a quarter of
+the machine's memory). The memory a file really needs is the smallest heap that still
+works:
+
+[cols="2,1,1"]
+|===
+|File |Smallest `-Xmx` before |Smallest `-Xmx` after
+
+|50 MB valid |768 MB |384 MB
+|50 MB errors |768 MB |448 MB
+|===
+
+The smallest heap was found by trying a fixed ladder of sizes, so read these as "about half".
+For large files in CI, set a heap limit, for example `JAVA_TOOL_OPTIONS=-Xmx1g`, so the JVM
+does not grow far beyond what it needs.
+
+=== Validation only, warm JVM (10 MB, errors)
+
+[cols="2,1,1"]
+|===
+| |Before |After
+
+|time per file |≈1,000 ms |≈500 ms
+|bytes allocated per file (exact) |455.7 MB |294.9 MB
+|===
+
+Every report format (text, JSON, YAML, JUnit, SARIF, LLM, summary) is byte-identical
+before and after the change for the benchmark files. A separate test checks that validating
+the tree gives the same result as the old text path for number edge cases: decimals
+against `multipleOf`, integers beyond `long`, `1.0` and `1e2` as integers, `const` and `enum`,
+in JSON and YAML.
+
+== Where the time goes now
+
+Profiled with https://github.com/alexmond/jvmlens[jvmlens] on the 10 MB file:
+
+* *Parsing the file* (Jackson): about 40% of CPU. This is the inherent cost of building the
+  document tree that validation and object labels work on.
+* *Schema evaluation* (NetworkNT `json-schema-validator`): about 45% of CPU. This is the
+  validation itself.
+* *Allocation*: mostly the document tree and NetworkNT's per-item location paths
+  (`NodePath`), which are created for every array element visited, even when nothing fails.
+
+=== Not done yet
+
+Other ideas from issue #32 that were not needed for these numbers: streaming large arrays
+instead of building the whole tree, and a `--max-errors` cut-off. Reusing the compiled
+schema across files already happens (it is cached per schema path).
+
+== Running the benchmarks
+
+The benchmark tools live in `src/test/java/.../perf` and `scripts/perf.sh`. Output goes to
+`target/perf/` and is never committed. Use JDK 17 (newer JDKs need the Lombok annotation
+processor configured to build this project).
+
+[source,bash]
+----
+scripts/perf.sh build            # jar + test classpath
+scripts/perf.sh data             # 1, 10, 50 MB files, valid and with errors (fixed seed)
+scripts/perf.sh cold 3           # real CLI per file: median wall time and peak RSS
+scripts/perf.sh minheap          # smallest -Xmx that validates each 50 MB file
+scripts/perf-golden.sh before    # every report format, to diff after a change
+JVMLENS=/path/to/jvmlens.jar scripts/perf.sh profile 10 errors json before
+----
+
+`profile` runs a warm loop with `jvmlens bench` and keeps the JFR recording, so two runs can
+be compared with `java -jar jvmlens.jar analyze after.jfr -b before.jfr -a org.alexmond.yaml.validator -a com.networknt.schema`.
+For exact allocation per file, run the driver directly with `-Dperf.verbose=true -Dperf.repeat=5`.
