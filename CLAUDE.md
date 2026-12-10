@@ -86,3 +86,15 @@ Three tools enforce code quality at the `validate` phase (all fail the build):
 - **JaCoCo** enforces minimum 80% line coverage
 - Test data lives in `src/test/resources/testdata/` (valid/invalid YAML/JSON files and sample schemas)
 - Tests use `@SpringBootTest` with `@ActiveProfiles("test")` and parameterized tests (`@CsvSource`, `@MethodSource`)
+
+## Profiling (jvmlens)
+
+Benchmarks for large files (issue #32) — results and method in `docs/modules/ROOT/pages/performance.adoc`.
+
+- Build on a JDK 17; newer JDKs skip Lombok until `annotationProcessorPaths` is set.
+- `scripts/perf.sh build && scripts/perf.sh data` — jar, test classpath, 1/10/50 MB GeoJSON (valid + errors) in `target/perf/`.
+- `scripts/perf.sh cold 3` (CLI wall + RSS), `scripts/perf.sh minheap` (smallest `-Xmx`), `scripts/perf-golden.sh <tag>` (all report formats; `diff -r` before/after to prove output is unchanged).
+- Profile: `JVMLENS=<jvmlens.jar> scripts/perf.sh profile 10 errors json <tag>` runs `jvmlens bench` on `perf.ValidateDriver` with `-a org.alexmond.yaml.validator -a com.networknt.schema`; diff with `java -jar $JVMLENS analyze after.jfr -b before.jfr -a ...`.
+- Exact bytes per file: run `perf.ValidateDriver` with `-Dperf.verbose=true -Dperf.repeat=5` (sampled JFR allocation over-weights single large arrays).
+- Try a library fix without forking: compile the patched class and pass its directory as `EXTRA_CP`.
+

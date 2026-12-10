@@ -5,5 +5,6 @@
 *** xref:usage.adoc#_ci_cd_integration_example_github_actions[CI/CD]
 ** xref:configuration.adoc[Configuration]
 ** xref:output.adoc[Output Formats]
+** xref:performance.adoc[Performance]
 ** xref:contributing.adoc[Contributing]
 ** xref:CHANGELOG.adoc[Changelog]
