@@ -87,6 +87,12 @@ Three tools enforce code quality at the `validate` phase (all fail the build):
 - Test data lives in `src/test/resources/testdata/` (valid/invalid YAML/JSON files and sample schemas)
 - Tests use `@SpringBootTest` with `@ActiveProfiles("test")` and parameterized tests (`@CsvSource`, `@MethodSource`)
 
+## Releasing
+
+- Before releasing, run the `release-prep` skill (docs review, README `:version:`, changelog in `docs/modules/ROOT/pages/CHANGELOG.adoc`).
+- **Every release ships a fresh Schema Store catalog (Alex, 10 Dec 2026):** run `scripts/refresh-catalog.sh` and commit `src/main/resources/schema-catalog.json` with the release prep, with a changelog line giving the new schema count.
+- Trigger: `gh workflow run maven_release.yml --ref main -f releaseVersion=X.Y.Z -f nextVersion=X.Y.(Z+1)-SNAPSHOT` (no `branch` input).
+
 ## Profiling (jvmlens)
 
 Benchmarks for large files (issue #32) — results and method in `docs/modules/ROOT/pages/performance.adoc`.
