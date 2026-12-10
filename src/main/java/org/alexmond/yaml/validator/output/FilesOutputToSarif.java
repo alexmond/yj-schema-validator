@@ -1,6 +1,7 @@
 package org.alexmond.yaml.validator.output;
 
 import com.networknt.schema.output.OutputUnit;
+import org.alexmond.yaml.validator.label.ObjectLabeler;
 import org.alexmond.yaml.validator.output.sarif.ArtifactContent;
 import org.alexmond.yaml.validator.output.sarif.ArtifactLocation;
 import org.alexmond.yaml.validator.output.sarif.Invocation;
@@ -250,7 +251,12 @@ public class FilesOutputToSarif {
 		StringBuilder message = new StringBuilder();
 
 		if (detail.getInstanceLocation() != null) {
-			message.append("At path '").append(detail.getInstanceLocation()).append("': ");
+			message.append("At path '").append(detail.getInstanceLocation()).append('\'');
+			String object = ObjectLabeler.labelOf(detail);
+			if (object != null) {
+				message.append(" (").append(object).append(')');
+			}
+			message.append(": ");
 		}
 
 		if (detail.getErrors() != null && !detail.getErrors().isEmpty()) {

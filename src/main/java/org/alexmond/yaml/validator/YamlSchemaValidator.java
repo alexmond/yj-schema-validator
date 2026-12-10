@@ -11,7 +11,9 @@ import com.networknt.schema.output.OutputUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.alexmond.yaml.validator.catalog.SchemaDetector;
+import org.alexmond.yaml.validator.config.ObjectLabelRule;
 import org.alexmond.yaml.validator.config.YamlSchemaValidatorConfig;
+import org.alexmond.yaml.validator.label.ObjectLabeler;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import tools.jackson.core.JacksonException;
@@ -41,6 +43,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * A validator for YAML files against JSON Schema definitions. This component provides
@@ -63,6 +66,24 @@ public class YamlSchemaValidator {
 	private final JsonMapper jsonMapper = JsonMapper.builder().build();
 
 	Map<String, Schema> schemaCache = new HashMap<>();
+
+	private ObjectLabeler objectLabeler;
+
+	private List<ObjectLabelRule> objectLabelerRules;
+
+	/**
+	 * Returns the labeler for the configured rules, compiled once and rebuilt only when
+	 * the configured rules change.
+	 * @return the object labeler
+	 */
+	private ObjectLabeler objectLabeler() {
+		List<ObjectLabelRule> rules = config.getObjectLabels().getRules();
+		if (this.objectLabeler == null || !Objects.equals(this.objectLabelerRules, rules)) {
+			this.objectLabeler = ObjectLabeler.of(rules);
+			this.objectLabelerRules = (rules != null) ? new ArrayList<>(rules) : null;
+		}
+		return this.objectLabeler;
+	}
 
 	/**
 	 * Validates a YAML file against a JSON Schema.
@@ -137,7 +158,11 @@ public class YamlSchemaValidator {
 			else {
 				Schema schema = getSchemaByPath(schemaPath);
 				schema.initializeValidators();
-				return schema.validate(fileNode.toString(), InputFormat.JSON, OutputFormat.LIST);
+				OutputUnit result = schema.validate(fileNode.toString(), InputFormat.JSON, OutputFormat.LIST);
+				if (config.getObjectLabels().isEnabled()) {
+					objectLabeler().apply(fileNode, result);
+				}
+				return result;
 			}
 			// SchemaRegistryConfig config = SchemaRegistryConfig.builder()
 			// .formatAssertionsEnabled(true) // Treat format failures as errors
@@ -170,7 +195,10 @@ public class YamlSchemaValidator {
 		}
 		catch (Exception ex) {
 			log.debug("Unexpected Exception", ex);
-			return genericError(ex.getMessage());
+			// Some exceptions (e.g. NullPointerException) carry no message; never let
+			// that
+			// turn into a crash that drops the file from the results.
+			return genericError((ex.getMessage() != null) ? ex.getMessage() : ex.toString());
 		}
 	}
 
@@ -206,10 +234,12 @@ public class YamlSchemaValidator {
 	 * @param message Error message to include in the output
 	 * @return Map containing the error output
 	 */
-	private OutputUnit genericError(String message) {
+	OutputUnit genericError(String message) {
 		OutputUnit outputUnit = new OutputUnit();
 		outputUnit.setValid(false);
-		outputUnit.setErrors(Map.of("error", message));
+		// Never fail on a missing message: a crash here would drop the file from the
+		// results, and the run would read as valid.
+		outputUnit.setErrors(Map.of("error", (message != null) ? message : "Unknown error"));
 		return outputUnit;
 	}
 

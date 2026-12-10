@@ -74,6 +74,106 @@ preceded by a summary comment:
 config/app.yaml: [type] /sample/boolean-sample: integer found, boolean expected
 ----
 
+=== Summary Mode
+
+A file that breaks one rule in many places can produce thousands of errors. With
+`--summary[=n]` the text, `json` and `llm` reports group errors by schema keyword,
+schema location, message and instance path (array indexes replaced by `*`). Each group
+shows its count and the first _n_ examples (default 3), largest group first. The exit
+code does not change. The `yaml`, `junit` and `sarif` reports ignore the option and
+keep every error.
+
+[source,text]
+----
+Validation Result: invalid
+model.geojson: invalid (413 errors in 2 groups)
+ pattern  #/$defs/evidence_text  /features/*/properties/evidence  412 errors  (e.g. /features/0/properties/evidence (feature apollo-temple), /features/17/properties/evidence (feature stoa), /features/93/properties/evidence)
+   does not match the regex pattern ^[a-z]+$
+ required  #/properties/features/items  /features/*  1 error  (e.g. /features/1 (feature 7))
+   required property 'geometry' not found
+0/1 files valid, 413 errors
+----
+
+The `json` report and the default `llm` report produce the same structure: a `summary` block with totals,
+then per-file `groups`, each with `keyword`, `schemaLocation`, `path`, `count`,
+`message` and `examples` (`pointer`, plus `object` when known). With
+`--report-type=llm --compact=true`, each group is one line:
+
+[source,text]
+----
+# 0/1 files valid, 413 errors
+model.geojson: [pattern] /features/*/properties/evidence x412 (e.g. /features/0/properties/evidence (feature apollo-temple)): does not match the regex pattern ^[a-z]+$
+----
+
+NOTE: Only all-digit path segments are replaced by `*`. Object keys, such as CityJSON
+`CityObjects` keys, stay as they are, so a rule broken in many city objects gives one
+group per object.
+
+=== Object Labels
+
+In a large document an error path like `/features/1234/properties/evidence` is hard to
+act on. Object labels name the object the error belongs to, next to the path:
+
+[source,text]
+----
+ Path: /features/0/properties/evidence (feature apollo-temple)
+----
+
+The JSON Pointer path stays unchanged in every report. The label is shown in brackets
+in the text, compact LLM and SARIF messages, before the path in JUnit failure text, as an
+`object` field in the `llm` JSON, and as an `objectLabel` annotation on the error in the
+`json` and `yaml` reports.
+
+Labels come from rules, so the validator itself knows no file formats. The default
+rules cover GeoJSON and CityJSON:
+
+[source,yaml]
+----
+object-labels:
+  enabled: true
+  rules:
+    - name: geojson
+      when: { pointer: /type, values: [FeatureCollection] }
+      under: /features/*
+      label: "feature {id|properties/id}"
+    - name: cityjson
+      when: { pointer: /type, values: [CityJSON, CityJSONFeature] }
+      under: /CityObjects/*
+      label: "{type} {$key}"
+----
+
+* `when` (optional): the rule applies only when the value at `pointer` is one of
+  `values`; with no `values`, the pointer only has to exist. Without `when`, the rule
+  applies to every document.
+* `under`: JSON Pointer pattern of the labelled objects; `*` matches any one segment.
+* `label`: template resolved against the matched object. `{a/b}` is a nested field,
+  `{a|b}` the first field that exists, and `{$key}` the object's key or array index.
+  A field must be a string, number or boolean. If a placeholder resolves to nothing,
+  the error gets no label.
+* Rules are tried in order; the first one that produces a label wins.
+
+Setting `object-labels.rules` replaces the defaults, so copy them if you want to keep
+them. For example, to label the items of a Kubernetes `List` as well, put this in
+`application.yaml`:
+
+[source,yaml]
+----
+object-labels:
+  rules:
+    - name: k8s-list
+      when: { pointer: /kind, values: [List] }
+      under: /items/*
+      label: "{kind} {metadata/name}"
+    # ...followed by the geojson and cityjson rules above
+----
+
+Rules can also be given on the command line, for example
+`'--object-labels.rules[0].label={kind} {$key}'`. Quote the whole argument in single
+quotes, or the shell expands `$key` to nothing.
+
+Turn labels off with `--object-labels.enabled=false`. An invalid rule is reported as a
+configuration error before any file is validated.
+
 == Configuration
 
 [cols="1,2,1"]
@@ -87,6 +187,14 @@ config/app.yaml: [type] /sample/boolean-sample: integer found, boolean expected
 |`--compact`
 |For `--report-type=llm`, emit compiler-style diagnostic lines instead of JSON
 |`--compact=true`
+
+|`--summary`
+|Group errors by rule and path with counts and the first _n_ examples (text, `json`, `llm`)
+|`--summary` or `--summary=5`
+
+|`--object-labels.enabled`
+|Name the object each error belongs to (default on; rules in `object-labels.rules`)
+|`--object-labels.enabled=false`
 
 |`--report-file-name`
 |File to write output (defaults to stdout)

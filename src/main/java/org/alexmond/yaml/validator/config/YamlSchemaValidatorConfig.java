@@ -110,4 +110,20 @@ public class YamlSchemaValidatorConfig {
 	 */
 	private boolean compact;
 
+	/**
+	 * Object labels: name the object each error belongs to (for example the GeoJSON
+	 * feature or CityJSON city object), next to the unchanged JSON Pointer path. Driven
+	 * by rules; the defaults cover GeoJSON FeatureCollections and CityJSON.
+	 */
+	private ObjectLabelSettings objectLabels = new ObjectLabelSettings();
+
+	/**
+	 * Summary mode. When set, errors are grouped by keyword, schema location, message and
+	 * instance path (with array indexes replaced by {@code *}); each group shows its
+	 * count and the first {@code summary} examples (a non-negative number). An empty
+	 * value, as from a bare {@code --summary}, shows 3 examples. Applies to the text,
+	 * JSON and LLM reports.
+	 */
+	private String summary;
+
 }

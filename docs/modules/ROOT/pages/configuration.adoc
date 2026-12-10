@@ -36,6 +36,16 @@ include::_header.adoc[]
 |`false`
 |`--compact=true`
 
+|`--summary`
+|Group errors by keyword, schema location, message and path (array indexes become `*`); show each group's count and the first _n_ examples. Text, `json` and `llm` reports only; `yaml`, `junit` and `sarif` keep every error. Exit code unchanged
+|off (_n_ = 3 when given without a value)
+|`--summary` or `--summary=5`
+
+|`--object-labels.enabled`
+|Name the object each error belongs to, next to the unchanged JSON Pointer path. Rule-driven (`object-labels.rules`, see xref:output.adoc#_object_labels[Object labels]); the default rules name GeoJSON features and CityJSON city objects
+|`true`
+|`--object-labels.enabled=false`
+
 |`--auto-detect`
 |Path-based schema autodetection via the JSON Schema Store catalog when no schema is given or declared
 |`true`

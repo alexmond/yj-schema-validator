@@ -1,0 +1,13 @@
+kind: List
+items:
+  - metadata:
+      name: web
+    spec:
+      replicas: "three"
+  - metadata:
+      name: db
+    spec:
+      replicas: 2
+services:
+  api:
+    image: 42

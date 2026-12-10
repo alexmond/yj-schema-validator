@@ -7,6 +7,7 @@ import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.fasterxml.jackson.annotation.JsonRootName;
 import com.networknt.schema.output.OutputUnit;
 import lombok.Data;
+import org.alexmond.yaml.validator.label.ObjectLabeler;
 
 import org.springframework.boot.ansi.AnsiColor;
 import org.springframework.boot.ansi.AnsiOutput;
@@ -90,8 +91,10 @@ public class FilesOutput {
 
 				if (!output.isValid() && output.getDetails() != null) {
 					output.getDetails().forEach((detail) -> {
+						String object = ObjectLabeler.labelOf(detail);
 						result.append(" Details:\n Path: ")
 							.append(detail.getInstanceLocation())
+							.append((object != null) ? " (" + object + ")" : "")
 							.append("\n Schema: ")
 							.append(detail.getSchemaLocation())
 							.append('\n');

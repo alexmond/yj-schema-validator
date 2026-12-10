@@ -780,6 +780,49 @@
         }
       }
     },
+    "object-labels" : {
+      "type" : "object",
+      "$anchor" : "org.alexmond.yaml.validator.config.ObjectLabelSettings",
+      "description" : "Object labels: name the object each error belongs to (for example the GeoJSON feature or CityJSON city object), next to the unchanged JSON Pointer path. Driven by rules; the defaults cover GeoJSON FeatureCollections and CityJSON.",
+      "properties" : {
+        "enabled" : {
+          "type" : "boolean"
+        },
+        "rules" : {
+          "type" : "array",
+          "items" : {
+            "type" : "object",
+            "$anchor" : "org.alexmond.yaml.validator.config.ObjectLabelRule",
+            "properties" : {
+              "label" : {
+                "type" : "string"
+              },
+              "name" : {
+                "type" : "string"
+              },
+              "under" : {
+                "type" : "string"
+              },
+              "when" : {
+                "type" : "object",
+                "$anchor" : "org.alexmond.yaml.validator.config.ObjectLabelRule:When",
+                "properties" : {
+                  "pointer" : {
+                    "type" : "string"
+                  },
+                  "values" : {
+                    "type" : "array",
+                    "items" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "report-file-name" : {
       "type" : "string",
       "description" : "Name of the file to write the validation report to. Only used when reportType is not TEXT. @since 1.0"
@@ -1268,6 +1311,10 @@
           }
         }
       }
+    },
+    "summary" : {
+      "type" : "string",
+      "description" : "Summary mode. When set, errors are grouped by keyword, schema location, message and instance path (with array indexes replaced by {@code *}); each group shows its count and the first {@code summary} examples (a non-negative number). An empty value, as from a bare {@code --summary}, shows 3 examples. Applies to the text, JSON and LLM reports."
     }
   },
   "additionalProperties" : true

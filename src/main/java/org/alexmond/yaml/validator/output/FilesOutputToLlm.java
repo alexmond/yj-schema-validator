@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.networknt.schema.output.OutputUnit;
+import org.alexmond.yaml.validator.label.ObjectLabeler;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -92,7 +93,8 @@ public class FilesOutputToLlm {
 			}
 			for (Map<String, Object> error : collectErrors(unit)) {
 				String pointer = String.valueOf(error.get("pointer"));
-				String location = pointer.isEmpty() ? "" : " " + pointer;
+				String object = error.containsKey("object") ? " (" + error.get("object") + ")" : "";
+				String location = pointer.isEmpty() ? "" : " " + pointer + object;
 				lines.add(entry.getKey() + ": [" + error.get("keyword") + "]" + location + ": " + error.get("message"));
 				totalErrors++;
 			}
@@ -116,7 +118,7 @@ public class FilesOutputToLlm {
 		}
 		// File-level errors (parse failure, no schema found, fetch error, ...)
 		if (unit.getErrors() != null) {
-			unit.getErrors().forEach((keyword, message) -> errors.add(error("", keyword, message, null)));
+			unit.getErrors().forEach((keyword, message) -> errors.add(error("", null, keyword, message, null)));
 		}
 		// Per-instance schema violations
 		if (unit.getDetails() != null) {
@@ -124,17 +126,22 @@ public class FilesOutputToLlm {
 				if (detail.getErrors() == null) {
 					continue;
 				}
+				String object = ObjectLabeler.labelOf(detail);
 				detail.getErrors()
-					.forEach((keyword, message) -> errors
-						.add(error(detail.getInstanceLocation(), keyword, message, detail.getSchemaLocation())));
+					.forEach((keyword, message) -> errors.add(
+							error(detail.getInstanceLocation(), object, keyword, message, detail.getSchemaLocation())));
 			}
 		}
 		return errors;
 	}
 
-	private Map<String, Object> error(Object pointer, Object keyword, Object message, Object schemaLocation) {
+	private Map<String, Object> error(Object pointer, String object, Object keyword, Object message,
+			Object schemaLocation) {
 		Map<String, Object> error = new LinkedHashMap<>();
 		error.put("pointer", (pointer != null) ? String.valueOf(pointer) : "");
+		if (object != null) {
+			error.put("object", object);
+		}
 		error.put("keyword", String.valueOf(keyword));
 		error.put("message", String.valueOf(message));
 		if (schemaLocation != null) {

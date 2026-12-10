@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "features": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["geometry"],
+        "properties": {
+          "properties": {
+            "type": "object",
+            "properties": {
+              "evidence": { "$ref": "#/$defs/evidence_text" }
+            }
+          }
+        }
+      }
+    },
+    "CityObjects": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "attributes": {
+            "type": "object",
+            "properties": { "height": { "type": "number" } }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "evidence_text": { "type": "string", "pattern": "^[a-z]+$" }
+  }
+}
